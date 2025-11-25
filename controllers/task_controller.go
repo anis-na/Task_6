@@ -9,24 +9,39 @@ import (
 )
 
 type Controller struct {
-	serv *data.Task_service
+	Serv *data.Task_service
 }
 
 func New_controller() *Controller {
-	return &Controller{data.New_task_service()}
+	controller, err := data.New_task_service()
+	if err == nil {
+		return &Controller{controller}
+	}
+	return nil
+
 }
 
 func (contr *Controller) Handle_GetAllTasks(ctx *gin.Context) {
-	ctx.IndentedJSON(http.StatusOK, contr.serv.GetAllTasks())
+	ans, err := contr.Serv.GetAllTasks()
+	if err == nil {
+		ctx.IndentedJSON(http.StatusOK, ans)
+	} else {
+		ctx.IndentedJSON(http.StatusInternalServerError, gin.H{
+			"error": err.Error(),
+		})
+	}
 }
 
 func (contr *Controller) Handle_GetTask(ctx *gin.Context) {
 	id := ctx.Param("id")
-	task, err := contr.serv.GetTask(id)
+	task, err := contr.Serv.GetTask(id)
 	if err != nil {
-		ctx.IndentedJSON(http.StatusNotFound, gin.H{
-			"error": "task not found",
-		})
+		if err.Error() == "the task you are looking for does not exist" {
+			ctx.IndentedJSON(http.StatusNotFound, gin.H{"error": err.Error()})
+		} else {
+			ctx.IndentedJSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		}
+
 	} else {
 		ctx.IndentedJSON(http.StatusOK, task)
 	}
@@ -34,11 +49,14 @@ func (contr *Controller) Handle_GetTask(ctx *gin.Context) {
 }
 func (contr *Controller) Handle_DeleteTask(ctx *gin.Context) {
 	id := ctx.Param("id")
-	err := contr.serv.DeleteTask(id)
+	err := contr.Serv.DeleteTask(id)
 	if err != nil {
-		ctx.IndentedJSON(http.StatusNotFound, gin.H{
-			"error": "task not found",
-		})
+		if err.Error() == "the task you are looking for does not exist" {
+			ctx.IndentedJSON(http.StatusNotFound, gin.H{"error": err.Error()})
+		} else {
+			ctx.IndentedJSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		}
+
 	} else {
 		ctx.IndentedJSON(http.StatusOK, nil)
 	}
@@ -54,8 +72,13 @@ func (contr *Controller) Handle_AddTask(ctx *gin.Context) {
 			"error": "task structure not compatible",
 		})
 	} else {
-		contr.serv.AddTask(task)
-		ctx.IndentedJSON(http.StatusCreated, nil)
+		err := contr.Serv.AddTask(task)
+		if err == nil {
+			ctx.IndentedJSON(http.StatusCreated, nil)
+		} else {
+			ctx.IndentedJSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		}
+
 	}
 
 }
@@ -69,8 +92,16 @@ func (contr *Controller) Handle_UPdateTask(ctx *gin.Context) {
 			"error": "task structure not compatible",
 		})
 	} else {
-		contr.serv.UpdateTask(task)
-		ctx.IndentedJSON(http.StatusOK, nil)
+		err := contr.Serv.UpdateTask(task)
+		if err == nil {
+			ctx.IndentedJSON(http.StatusOK, nil)
+		} else {
+			if err.Error() == "the task you are looking for does not exist" {
+				ctx.IndentedJSON(http.StatusNotFound, gin.H{"error": err.Error()})
+			} else {
+				ctx.IndentedJSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+			}
+		}
 	}
 
 }
